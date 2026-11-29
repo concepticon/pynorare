@@ -102,6 +102,8 @@ class Dataset:
                 importlib.util.spec_from_loader(loader.name, loader))
             loader.exec_module(mod)
             return mod
+        else:
+            return None
 
     @property
     def table(self) -> Table:
@@ -123,7 +125,7 @@ class Dataset:
         mappings = list(self.table)
         if mappings:
             self.log.info('metadata file can be loaded')
-        if 'CONCEPTICON_ID' in mappings[0] and \
+        if mappings and 'CONCEPTICON_ID' in mappings[0] and \
                 'CONCEPTICON_GLOSS' in mappings[0] and \
                 'LINE_IN_SOURCE' in mappings[0]:
             self.log.info('concepticon data present in data')
@@ -203,9 +205,11 @@ class Dataset:
             if gmappings:
                 match, priority = None, None
                 if pos:
-                    for match, priority, pos_ in reversed(gmappings):
+                    for match, priority, pos_ in gmappings:
                         if pos_ == pos_mapper.get(new_row[pos_name], new_row[pos_name]) and match:
-                            break  # pragma: no cover
+                            break
+                    else:
+                        continue
                 else:
                     match, priority, pos_ = gmappings[0]
 
@@ -216,7 +220,7 @@ class Dataset:
                     mapped[match].append(new_row)
 
         table = []
-        for key, rows in sorted(mapped.items(), key=lambda x: x[0]):
+        for _, rows in sorted(mapped.items(), key=lambda x: x[0]):
             # We choose one representative gloss in the raw data for each conceptset ID, selecting
             # by higher priority and lower line number in the raw data.
             table.append(sorted(rows, key=lambda x: (-x['_PRIORITY'], x['LINE_IN_SOURCE']))[0])
@@ -255,6 +259,9 @@ class NoRaRe(API):
         all_refs = set(self.refs).union(concepticon.bibliography if concepticon else {})
 
         for row in read_wellformed_tsv_or_die(self.repos / 'datasets.tsv'):
+            # pragma: no cover
+            if not "Concepticon" in row:
+                row["Concepticon"] = None
             self.datasets[row['ID']] = Dataset(
                 variables=variables[row['ID']],
                 csvwmdpath=datasetsdir / row['ID'] / f'{row["ID"]}.tsv-metadata.json',
@@ -277,6 +284,7 @@ class NoRaRe(API):
                 refs=ds.refs,
                 note=ds.note,
                 alias=ds.alias,
+                concepticon=ds.id,
                 variables=variables[dataset],
                 csvwmdpath=csvwmdpath if csvwmdpath.exists() else concepticon.repos.joinpath(
                     'concepticondata', 'conceptlists', ds.id + '.tsv-metadata.json'),

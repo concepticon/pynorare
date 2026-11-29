@@ -4,7 +4,7 @@ Check the norm data TSV file.
 
 
 def run(args):
-    for i, ds in enumerate(args.api.datasets.values()):
+    for ds in args.api.datasets.values():
         visited = set()
         args.log.info('checking %s', ds.id)
         for column in ds.variables:
