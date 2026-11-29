@@ -59,6 +59,7 @@ class Dataset:
     variables: list[Variable] = dataclasses.field(repr=False)
     from_concepticon: bool
     norare_dsdir: pathlib.Path
+    concepticon: str | None = None
     log: logging.Logger = dataclasses.field(default_factory=lambda: logging.getLogger(__name__))
 
     @staticmethod
