@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 import collections
 from urllib.request import Request, urlopen
 
@@ -6,6 +6,7 @@ from cldfcatalog import Config
 from pyconcepticon import Concepticon
 import xlrd
 import openpyxl
+import requests
 
 import pynorare
 from pynorare.util import read_wellformed_tsv_or_die
@@ -17,7 +18,7 @@ PrioType = int
 MappingsType = dict[LanguageType, dict[GlossType, list[tuple[IdType, PrioType, str]]]]
 
 
-def get_mappings(concepticon: Optional[Concepticon] = None) -> tuple[MappingsType, Concepticon]:
+def get_mappings(concepticon: Concepticon | None = None) -> tuple[MappingsType, Concepticon]:
     concepticon = concepticon or Concepticon(Config.from_file().get_clone('concepticon'))
     paths = {p.stem.split('-')[1]: p
              for p in concepticon.repos.joinpath('mappings').glob('map-*.tsv')}
@@ -47,10 +48,10 @@ def get_excel(path, sheet_index, dicts=False) -> list[dict[str, Any]]:
 
 
 def download_file(url, path):  # pragma: no cover
-    user_agent = f'norare/{pynorare.__version__}'
-    request = Request(url, headers={'User-Agent': user_agent})
-    with urlopen(request) as response:
-        with open(path, 'wb') as fp:
-            while (chunk := response.read(8192)):
-                fp.write(chunk)
+    headers = {'User-Agent': 'norare/1.1.0'}
+    with requests.get(url, headers=headers, stream=True) as r:
+        r.raise_for_status()
+        with path.open('wb') as f:
+            for chunk in r.iter_content(chunk_size=8192):
+                f.write(chunk)
     return path

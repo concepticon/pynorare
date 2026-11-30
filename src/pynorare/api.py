@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import importlib.util
 import importlib.machinery
-from typing import Literal, Optional, Union, Any
+from typing import Literal, Any
 
 from csvw.metadata import TableGroup, Table, Column
 from csvw.dsv import reader
@@ -38,9 +38,9 @@ class Variable:
     rating: str
     note: str
     language: str
-    source: Optional[str]
-    other: Optional[str]
-    nameinsource: Union[str, bool] = False
+    source: str | None
+    other: str | None
+    nameinsource: str | bool = False
 
 
 @dataclasses.dataclass
@@ -55,11 +55,11 @@ class Dataset:
     refs: str = dataclasses.field(repr=False)
     note: str = dataclasses.field(repr=False)
     alias: str = dataclasses.field(repr=False)
-    concepticon: str = dataclasses.field(repr=False)
     csvwmdpath: pathlib.Path = dataclasses.field(repr=False)
     variables: list[Variable] = dataclasses.field(repr=False)
     from_concepticon: bool
     norare_dsdir: pathlib.Path
+    concepticon: str | None = None
     log: logging.Logger = dataclasses.field(default_factory=lambda: logging.getLogger(__name__))
 
     @staticmethod
@@ -93,7 +93,7 @@ class Dataset:
         return d
 
     @property
-    def module(self) -> Optional[types.ModuleType]:
+    def module(self) -> types.ModuleType | None:
         modp = self.norare_dsdir / 'norare.py'
         if modp.exists():
             loader = importlib.machinery.SourceFileLoader(
@@ -137,7 +137,7 @@ class Dataset:
         else:  # pragma: no cover
             self.log.warning('%s: Function "%s" is not defined', self.id, name)
 
-    def map(self, concepticon=None, mappings: Optional[MappingsType] = None):
+    def map(self, concepticon=None, mappings: MappingsType | None = None):
         if not mappings:
             mappings, _ = get_mappings(concepticon)
         self._run_function('map', concepticon, mappings)
@@ -145,8 +145,15 @@ class Dataset:
     def download(self):
         self._run_function('download')
 
-    def download_zip(self, url, target=None, filename=None, cls=zipfile.ZipFile):
-        with self.download_file(url, target=target).open('rb') as f:
+    def download_zip(
+            self,
+            url,
+            target=None,
+            filename=None,
+            cls=zipfile.ZipFile,
+            force_download=False):
+        target = self.download_file(url, target=target, overwrite=force_download)
+        with target.open('rb') as f:
             with cls(f) as archive:
                 archive.extract(filename or archive.infolist()[0], path=str(self.raw_dir))
         self.log.info('Downloaded and unzipped %s successfully.', url)
@@ -170,15 +177,15 @@ class Dataset:
         self.log.info('load data from %s', path)
         return sheet
 
-    def extract_data(
+    def extract_data(  # noqa: PLR0913,PLR0917,C901
             self,
-            dicts: Union[str, list[dict[str, Any]]],
+            dicts: str | list[dict[str, Any]],
             concepticon: Concepticon,
             mappings: MappingsType,
             gloss: str = 'ENGLISH',
             language: str = 'en',
             pos: bool = False,
-            pos_mapper: Optional[dict[str, str]] = None,
+            pos_mapper: dict[str, str] | None = None,
             pos_name: str = 'POS',
     ):
         """Extract data and write it to a file."""
@@ -234,7 +241,7 @@ class NoRaRe(API):
     """
     Basic class for handling the norms-rates-relations data.
     """
-    def __init__(self, repos=None, concepticon=None):
+    def __init__(self, repos=None, concepticon=None):  # noqa: C901
         API.__init__(self, repos)
         self.datasets = collections.OrderedDict()
         datasetsdir = self.repos / 'datasets'
@@ -247,8 +254,7 @@ class NoRaRe(API):
 
         variables = collections.defaultdict(list)
         for row in read_wellformed_tsv_or_die(self.repos / 'norare.tsv'):
-            variables[row['DATASET']].append(
-                Variable(**{k.lower(): v for k, v in row.items()}))
+            variables[row['DATASET']].append(Variable(**{k.lower(): v for k, v in row.items()}))
 
         # get bibliography
         self.refs = collections.OrderedDict()
@@ -265,7 +271,7 @@ class NoRaRe(API):
                 row["Concepticon"] = None
             self.datasets[row['ID']] = Dataset(
                 variables=variables[row['ID']],
-                csvwmdpath=datasetsdir / row['ID'] / '{}.tsv-metadata.json'.format(row['ID']),
+                csvwmdpath=datasetsdir / row['ID'] / f'{row["ID"]}.tsv-metadata.json',
                 from_concepticon=False,
                 norare_dsdir=datasetsdir / row['ID'],
                 **{k.lower(): v for k, v in row.items()})

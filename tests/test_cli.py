@@ -1,3 +1,6 @@
+import types
+import pathlib
+
 import pytest
 
 from pynorare.__main__ import main
