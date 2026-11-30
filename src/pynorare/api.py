@@ -267,7 +267,7 @@ class NoRaRe(API):
 
         for row in read_wellformed_tsv_or_die(self.repos / 'datasets.tsv'):
             # pragma: no cover
-            if not "Concepticon" in row:
+            if "Concepticon" not in row:
                 row["Concepticon"] = None
             self.datasets[row['ID']] = Dataset(
                 variables=variables[row['ID']],
