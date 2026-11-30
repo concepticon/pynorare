@@ -145,8 +145,15 @@ class Dataset:
     def download(self):
         self._run_function('download')
 
-    def download_zip(self, url, target=None, filename=None, cls=zipfile.ZipFile):
-        with self.download_file(url, target=target).open('rb') as f:
+    def download_zip(
+            self,
+            url,
+            target=None,
+            filename=None,
+            cls=zipfile.ZipFile,
+            force_download=False):
+        target = self.download_file(url, target=target, overwrite=force_download)
+        with target.open('rb') as f:
             with cls(f) as archive:
                 archive.extract(filename or archive.infolist()[0], path=str(self.raw_dir))
         self.log.info('Downloaded and unzipped %s successfully.', url)

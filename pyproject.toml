@@ -37,6 +37,10 @@ dependencies = [
     "openpyxl",
     "tqdm",
     "requests",
+    "rarfile",  # requires the unar package to be installed!
+    "igraph",
+    "networkx",
+    "lingpy",
 ]
 
 [project.urls]

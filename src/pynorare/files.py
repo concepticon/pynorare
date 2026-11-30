@@ -6,6 +6,7 @@ from cldfcatalog import Config
 from pyconcepticon import Concepticon
 import xlrd
 import openpyxl
+import requests
 
 import pynorare
 from pynorare.util import read_wellformed_tsv_or_die
